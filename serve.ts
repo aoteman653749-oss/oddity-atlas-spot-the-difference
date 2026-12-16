@@ -1,57 +1,41 @@
-// Oddity Atlas — tiny local preview server.
-//
-// Serves the game/ folder as static files so the game can be played in a
-// desktop browser exactly as it ships. No dependencies, Node stdlib only:
-//
-//   node serve.ts          # then open http://localhost:8080
+// Tiny preview server for Oddity Atlas: serves the game folder only.
 
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import * as path from "node:path";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), 'game');
-const port = Number(process.env.PORT ?? 8080);
+const rootDir = path.join(path.dirname(new URL(import.meta.url).pathname), "game");
+const listenPort = Number(process.env["PORT"] ?? 8080);
 
-const mimeTypes: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
+const mimeByExt: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
 };
 
-const server = createServer(async (req, res) => {
+const preview = createServer(async (req, res) => {
   try {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    const pathname = decodeURIComponent(url.pathname);
-    const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
-    const filePath = normalize(join(root, relative));
-
-    // Refuse anything that climbs out of the game folder.
-    if (!filePath.startsWith(root)) {
-      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('forbidden');
+    const asked = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
+    const relative = asked === "/" ? "index.html" : asked.replace(/^\/+/, "");
+    const target = path.normalize(path.join(rootDir, relative));
+    if (!target.startsWith(rootDir + path.sep) && target !== rootDir) {
+      res.writeHead(403).end("forbidden");
       return;
     }
-
-    const body = await readFile(filePath);
-    res.writeHead(200, {
-      'content-type': mimeTypes[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
-      'cache-control': 'no-store',
-    });
-    res.end(body);
+    const body = await readFile(target);
+    const type = mimeByExt[path.extname(target).toLowerCase()] ?? "application/octet-stream";
+    res.writeHead(200, { "content-type": type, "cache-control": "no-store" }).end(body);
   } catch {
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('not found');
+    res.writeHead(404, { "content-type": "text/plain" }).end("not found");
   }
 });
 
-server.listen(port, () => {
-  console.log(`Oddity Atlas preview: http://localhost:${port}`);
+preview.listen(listenPort, () => {
+  console.log(`Oddity Atlas preview at http://localhost:${listenPort}/`);
 });

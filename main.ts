@@ -1,37 +1,33 @@
-// Oddity Atlas — hand-in entry point.
-//
-// Copies the playable game and its screenshots into the output directory
-// make.fun points us at, then writes the dossier the scorer will rebuild
-// from exactly those files. Run it with:
-//
-//   MAKEFUN_OUTPUT_DIR=out node main.ts
+// Oddity Atlas hand-in script.
+// Stage the playable folder and its stills into the output area, then
+// ask the vendored dossier builder to seal the bundle description.
 
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier } from './vendor/makefun-game.ts';
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { buildDossier } from "./vendor/makefun-game.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const destination = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? join(here, 'out'));
+const projectRoot = path.dirname(new URL(import.meta.url).pathname);
+const destination = process.env["MAKEFUN_OUTPUT_DIR"] || "out";
+const stagingDir = path.isAbsolute(destination)
+  ? destination
+  : path.join(projectRoot, destination);
 
-// The two folders that make up an entry: the game itself and its renders.
-const entryFolders = ['game', 'screenshots'];
-
-mkdirSync(destination, { recursive: true });
-for (const folder of entryFolders) {
-  cpSync(join(here, folder), join(destination, folder), { recursive: true });
-  console.log(`copied ${folder}/ -> ${join(destination, folder)}`);
+function stageFolder(name: string): void {
+  const from = path.join(projectRoot, name);
+  if (!fs.existsSync(from)) return;
+  fs.cpSync(from, path.join(stagingDir, name), { recursive: true });
 }
 
-// Caps from the bounty gate; only text_max_bytes shapes the dossier bytes,
-// the rest make this fail in the same places the scorer would.
-const dossier = buildDossier(destination, {
+fs.mkdirSync(stagingDir, { recursive: true });
+for (const folder of ["game", "screenshots"]) stageFolder(folder);
+
+const limits = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
   game_max_bytes: 50331648,
-});
+};
 
-const dossierPath = join(destination, 'dossier.json');
-writeFileSync(dossierPath, dossier);
-console.log(`wrote ${dossierPath} (${dossier.length} bytes)`);
+const sealed = buildDossier(stagingDir, limits);
+fs.writeFileSync(path.join(stagingDir, "dossier.json"), sealed);
+console.log(`dossier sealed into ${stagingDir}`);
