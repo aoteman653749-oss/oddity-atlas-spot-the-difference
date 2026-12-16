@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oddity Atlas — Spot the Difference</title>
+<meta name="description" content="Six curious plates, each shown twice with ten quiet changes. A complete spot-the-difference game drawn entirely in code; plays offline.">
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(1200px 700px at 50% 30%, #34265a 0%, #1c1430 70%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: Georgia, serif;
+  }
+  canvas {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: auto;
+    aspect-ratio: 16 / 9;
+    display: block;
+    cursor: none;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.55);
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1600" height="900" aria-label="Oddity Atlas spot the difference game"></canvas>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
