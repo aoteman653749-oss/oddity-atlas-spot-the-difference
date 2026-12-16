@@ -1,47 +1,37 @@
-// Oddity Atlas — Spot the Difference (Node 22, standard library only).
+// Oddity Atlas — hand-in entry point.
 //
-// The game is the static site under game/: game/index.html plus its ES modules,
-// drawn entirely in code on a canvas, playable offline with keyboard and mouse
-// and no network request. This program hands the entry in: it copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json
-// with buildDossier from the vendored make.fun library.
+// Copies the playable game and its screenshots into the output directory
+// make.fun points us at, then writes the dossier the scorer will rebuild
+// from exactly those files. Run it with:
 //
-// Play locally:   node serve.ts        then open http://localhost:8080
-// Hand in locally: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+//   MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const here = dirname(fileURLToPath(import.meta.url));
+const destination = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? join(here, 'out'));
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// The two folders that make up an entry: the game itself and its renders.
+const entryFolders = ['game', 'screenshots'];
+
+mkdirSync(destination, { recursive: true });
+for (const folder of entryFolders) {
+  cpSync(join(here, folder), join(destination, folder), { recursive: true });
+  console.log(`copied ${folder}/ -> ${join(destination, folder)}`);
 }
 
-// The competition's caps: at most 4 screenshots of 256 KiB, game/ within
-// 993 entries and 48 MiB, paths within 1000 bytes, dossier text 160 KiB.
-const caps: DossierCaps = {
+// Caps from the bounty gate; only text_max_bytes shapes the dossier bytes,
+// the rest make this fail in the same places the scorer would.
+const dossier = buildDossier(destination, {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
   game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
+});
 
-try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log(`Oddity Atlas handed in: game/, screenshots/ and dossier.json written to ${out}`);
-} catch (err) {
-  if (err instanceof DossierError) {
-    console.error(`main.ts: no dossier.json written: ${err.message}`);
-    process.exitCode = 1;
-  } else {
-    throw err;
-  }
-}
+const dossierPath = join(destination, 'dossier.json');
+writeFileSync(dossierPath, dossier);
+console.log(`wrote ${dossierPath} (${dossier.length} bytes)`);
